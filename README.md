@@ -71,9 +71,10 @@ func main() {
 }
 ```
 
-Low-level system/filesystem/disk-image and bounded SFX scanners are also exported directly:
+Low-level system/filesystem/disk-image, executable overlay, and bounded SFX scanners are also exported directly:
 - `idarc.DetectSystem(r io.ReaderAt, size int64) (ArchiveType, string, bool)`
 - `idarc.DetectSystemSFX(r io.ReaderAt, size int64, overlayOffsets []int64) (ArchiveType, string, int64, bool)`
+- `idarc.ExecutableOverlayOffsets(r io.ReaderAt, size int64) []int64`
 
 ## Supported Format Categories
 
