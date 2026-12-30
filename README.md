@@ -78,7 +78,7 @@ Low-level system/filesystem/disk-image and bounded SFX scanners are also exporte
 ## Supported Format Categories
 
 - **Common & Modern Compressors:** ZIP, PKZip6/BZip2, RAR (v1.4/v4/v5), 7z, TAR (ustar/GNU/V7), GZIP, TGZ, Unix `compress` 4.3, BZip2, BZip, Zstandard, LZ4, Mozilla LZ4, Snappy Framed, LZO/LZOP, LRZIP, RZIP, ZPAQ, PAR2
-- **Classic Retro Archives:** ARC, PAK, ARC+, HYP, ARJ/SARJ, LZH, LHark, LZS, PUT, MAR, MAR Utility, MeltingPot, ZOO, HA, HAP, SQZ, SQWEZ, HPack, ACE, UC2, DWC, LBR (LUDEF5), DMS, StuffIt, UHARC, UHBC, AIN, SKY, YAC, Arhangel, MSXiE, X1, ESP, NaShrink, Quantum, Codec, NSQ, NuLIB, CrossePAC, SAPCAR, PPMD, ProPack, QFC, Szip, Crush (uncompressed & ZIP/ARJ/LZH/ZOO/HA), and many more
+- **Classic Retro Archives:** ARC, PAK, ARC+, HYP, ARJ/SARJ, LZH, LHark, LZS, PUT, MAR, MAR Utility, MeltingPot, ZOO, HA, HAP, SQZ, SQWEZ, HPack, ACE, UC2, DWC (including NUL-padded SFX), LBR (LUDEF5), DMS, StuffIt, UHARC, UHBC, AIN, SKY, YAC, Arhangel, MSXiE, X1, ESP, NaShrink, Quantum, Codec, NSQ, NuLIB, CrossePAC, SAPCAR, PPMD, ProPack, QFC, Szip, CPZ (CRC-32), BSN/BSA, ARX, PFT (v2/v3), ZAR, RKive (SHA-1), ARG, Crush (uncompressed & ZIP/ARJ/LZH/ZOO/HA), and many more
 - **Installers & Packages:** Microsoft CAB (including PE `.rsrc` IExpress), MSI, CHM, WIM, RPM, NSIS, Inno Setup, InstallShield / InstallShield CAB / Z, Unix `shar`
 - **Filesystems & Disk Images:** ISO 9660, UDF, SquashFS, CramFS, ROMFS, JFFS2, ext2/ext3/ext4, UFS, Apple DMG, VHD, VHDX, VMDK, QCOW/QCOW2, VDI, Nero NRG, Alcohol MDF, WinImage
 - **DOS EXE Packers & Images:** AINEXE, UCEXE, LZExe, PKLite, Diet, TinyProg, WWPack, aPackage, GIF, JFIF, HSI

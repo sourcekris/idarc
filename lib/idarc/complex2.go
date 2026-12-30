@@ -90,11 +90,17 @@ func (d *Detector) detectTier1Payload(pr io.ReaderAt, pSize int64, exactSize boo
 	}
 
 	// 9. LZH / LHark / LZS / PUT / MAR / CAR / ARX / Swag / SAR.
-	if t := d.detectLHAStyle(id); t != Invalid {
+	if t := d.detectLHAStyle(id, pr, pSize, exactSize); t != Invalid {
 		return DetectionResult{Type: t}
 	}
 
-	// 10. Pattern-constrained multi-byte formats (JFIF, DC, DeepFreezer, ASD).
+	// 10. Pattern-constrained & structural stream formats (PFT v2/v3, Diet data/COM, JFIF, DC, DeepFreezer, ASD).
+	if isValidPFT(id) {
+		return DetectionResult{Type: PFT}
+	}
+	if isValidDietStream(pr, pSize, exactSize) {
+		return DetectionResult{Type: Diet}
+	}
 	if len(id) >= 10 && id[0] == 0xff && id[1] == 0xd8 && id[2] == 0xff && bytes.Equal(id[6:10], []byte("JFIF")) {
 		return DetectionResult{Type: JFIF}
 	}
@@ -116,8 +122,8 @@ func (d *Detector) detectTier1Payload(pr io.ReaderAt, pSize int64, exactSize boo
 	return DetectionResult{Type: Invalid}
 }
 
-// detectTier1Structural checks structural formats that span beyond 255 bytes
-// or reside at EOF (TAR, LBR, DWC).
+// detectTier1Structural checks structural formats that span beyond 255 bytes,
+// validate header tables/chains, or reside at EOF (TAR, LBR, CPZ, BSA, DWC, ZAR, RKive, ARG).
 func (d *Detector) detectTier1Structural(pr io.ReaderAt, pSize int64, exactSize bool) DetectionResult {
 	if detectTAR(pr, pSize) {
 		return DetectionResult{Type: TAR}
@@ -125,8 +131,25 @@ func (d *Detector) detectTier1Structural(pr io.ReaderAt, pSize int64, exactSize 
 	if detectLBR(pr, pSize, exactSize) {
 		return DetectionResult{Type: LBR}
 	}
-	if exactSize && detectDWC(pr, pSize) {
-		return DetectionResult{Type: DWC}
+	if isValidCPZ(pr, pSize, exactSize) {
+		return DetectionResult{Type: CPZ}
+	}
+	if isValidBSA(pr, pSize, exactSize) {
+		return DetectionResult{Type: BSN}
+	}
+	if exactSize {
+		if isValidDWC(pr, pSize) {
+			return DetectionResult{Type: DWC}
+		}
+		if isValidZAR(pr, pSize) {
+			return DetectionResult{Type: ZAR}
+		}
+		if isValidRKive(pr, pSize) {
+			return DetectionResult{Type: RKive}
+		}
+		if isValidARG(pr, pSize) {
+			return DetectionResult{Type: ARG}
+		}
 	}
 	return DetectionResult{Type: Invalid}
 }
@@ -246,7 +269,7 @@ func (d *Detector) detectTier2Legacy(pr io.ReaderAt, pSize int64, exactSize bool
 
 	// 9. Extension-gated zero-magic / weak-mask legacy formats.
 	ext := filepath.Ext(d.Path)
-	if len(id) >= 4 && id[0] != 0 && id[1] == 0 && id[2] == 0 && id[3] == 0 && strings.EqualFold(ext, ".cpz") {
+	if !exactSize && len(id) >= 4 && id[0] != 0 && id[1] == 0 && id[2] == 0 && id[3] == 0 && strings.EqualFold(ext, ".cpz") {
 		return DetectionResult{Type: CPZ}
 	}
 	if len(id) >= 4 && id[0] != 0 && id[1] >= 0x80 && id[1] <= 0x84 && id[2] != 0 && id[3] == 0 && strings.EqualFold(ext, ".acb") {
@@ -538,18 +561,24 @@ func detectBZip(id []byte) ArchiveType {
 	return Invalid
 }
 
-func (d *Detector) detectLHAStyle(id []byte) ArchiveType {
+func (d *Detector) detectLHAStyle(id []byte, pr io.ReaderAt, pSize int64, exactSize bool) ArchiveType {
 	if len(id) < 7 {
 		return Invalid
 	}
 	isCarExt := strings.EqualFold(filepath.Ext(d.Path), ".car")
 	// Standard LHA level byte is at offset 20 (0..3). MylesHi! CAR uses a
-	// compact 16-byte header where offset 20 lies inside the filename.
+	// compact 16-byte header where offset 20 lies inside the filename, and ARX
+	// places header level 0 at offset 21 (hdr[19]).
 	levelOK := len(id) < 21 || id[20] <= 3
 
 	// SAR (" LH0 " / " LH5 " at offset 2).
 	if (bytes.Equal(id[2:7], []byte(" LH0 ")) || bytes.Equal(id[2:7], []byte(" LH5 "))) && levelOK {
 		return SAR
+	}
+
+	// Extensionless structural ARX check (must precede generic LZH "-lh1-").
+	if bytes.Equal(id[2:7], []byte("-lh1-")) && isValidARX(pr, pSize, exactSize) {
+		return ARX
 	}
 
 	if id[2] == '-' && id[6] == '-' && (levelOK || (isCarExt && id[0] >= 16)) {
@@ -724,29 +753,6 @@ func detectLBR(pr io.ReaderAt, pSize int64, exactSize bool) bool {
 		default:
 			return false
 		}
-	}
-	return true
-}
-
-func detectDWC(pr io.ReaderAt, pSize int64) bool {
-	if pr == nil || pSize < 27 {
-		return false
-	}
-	var tr [27]byte
-	if n, err := readAtExact(pr, tr[:], pSize-27); err != nil || n < 27 {
-		return false
-	}
-	if !bytes.Equal(tr[24:27], []byte("DWC")) {
-		return false
-	}
-	trSize := binary.LittleEndian.Uint16(tr[0:2])
-	entSize := binary.LittleEndian.Uint16(tr[2:4])
-	numEnt := uint64(binary.LittleEndian.Uint32(tr[20:24]))
-	if trSize != 27 || entSize != 34 {
-		return false
-	}
-	if numEnt*uint64(entSize)+27 > uint64(pSize) {
-		return false
 	}
 	return true
 }

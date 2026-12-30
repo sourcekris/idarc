@@ -70,7 +70,6 @@ var signatures = []Signature{
 	{Pattern: []byte("Blink"), Offset: 0, Type: Blink},
 	{Pattern: []byte("IMP\n"), Offset: 0, Type: IMP},
 	{Pattern: []byte("ChfLZ"), Offset: 3, Type: ChiefLZA},
-	{Pattern: []byte{0x00, 0x50, 0x00, 0x14}, Offset: 0, Type: PFT},
 	{Pattern: []byte("xpa\x00\x01"), Offset: 0, Type: XPA32},
 	{Pattern: []byte("GCAX"), Offset: 0, Type: GCA},
 

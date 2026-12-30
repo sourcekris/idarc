@@ -131,6 +131,9 @@ func (d *Detector) detectTier3Executable(r io.ReaderAt, size int64) DetectionRes
 		if checkSignAt(r, size, 19968, []byte("ZZ0"), false) {
 			return DetectionResult{Type: ZZip}
 		}
+		if isValidDWC(r, size) {
+			return DetectionResult{Type: DWC}
+		}
 
 		// 3. DOS EXE packers (strictly MZ-guarded).
 		if checkSignAt(r, size, 32, []byte("AIN"), false) {
@@ -145,6 +148,9 @@ func (d *Detector) detectTier3Executable(r io.ReaderAt, size int64) DetectionRes
 		if checkSignAt(r, size, 28, []byte("WWP"), false) {
 			return DetectionResult{Type: WWPack}
 		}
+		if isValidDietEXE(r, size) {
+			return DetectionResult{Type: Diet}
+		}
 		if size > 330 {
 			if checkSignAt(r, size, 28, []byte("LZ"), false) {
 				return DetectionResult{Type: LZExe}
@@ -155,12 +161,9 @@ func (d *Detector) detectTier3Executable(r io.ReaderAt, size int64) DetectionRes
 			if checkSignAt(r, size, 28, []byte("tz"), false) {
 				return DetectionResult{Type: TinyProg}
 			}
-			if isDietPacked(r, size) {
-				return DetectionResult{Type: Diet}
-			}
 		}
-	} else if size > 330 && isDietPacked(r, size) {
-		// Diet can also pack DOS .COM and raw data files (starts with 0x9D 0x89 / 0xF9 0x9C / 0x0B 0x0E).
+	} else if isValidDietStream(r, size, true) || isDietPacked(r, size) {
+		// Diet can also pack DOS .COM and raw data files.
 		return DetectionResult{Type: Diet}
 	}
 
