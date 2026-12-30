@@ -547,15 +547,17 @@ func detectBZip(id []byte) ArchiveType {
 	if len(id) < 10 || id[0] != 'B' || id[1] != 'Z' {
 		return Invalid
 	}
-	validStream := bytes.Equal(id[4:10], []byte("1AY&SY")) ||
-		bytes.Equal(id[4:10], []byte{0x17, 0x72, 0x45, 0x38, 0x50, 0x90})
-	if !validStream {
+	if id[2] == 'h' && id[3] >= '1' && id[3] <= '9' {
+		validStream := bytes.Equal(id[4:10], []byte("1AY&SY")) ||
+			bytes.Equal(id[4:10], []byte{0x17, 0x72, 0x45, 0x38, 0x50, 0x90})
+		if validStream {
+			return BZip2
+		}
 		return Invalid
 	}
-	if id[2] == 'h' && id[3] >= '1' && id[3] <= '9' {
-		return BZip2
-	}
-	if id[2] == '0' && id[3] >= '1' && id[3] <= '9' {
+	// BZip 0.1x/0.21 ("BZ0" + block size '1'..'9') arithmetic-codes its block
+	// stream directly after the 4-byte header (no plaintext "1AY&SY" marker).
+	if id[2] == '0' && id[3] >= '1' && id[3] <= '9' && !isLikelyPlainASCII(id[4:]) {
 		return BZip
 	}
 	return Invalid

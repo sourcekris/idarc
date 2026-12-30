@@ -356,7 +356,8 @@ func TestAllLegacyFixesAndPortedFormats(t *testing.T) {
 		{"bzip2_valid", "a.bz2", append([]byte("BZh91AY&SY"), make([]byte, 16)...), BZip2, false, false},
 		{"bzip2_empty", "empty.bz2", []byte{'B', 'Z', 'h', '9', 0x17, 0x72, 0x45, 0x38, 0x50, 0x90, 0, 0, 0, 0}, BZip2, false, false},
 		{"bzip2_level0_invalid", "bad.bz2", append([]byte("BZh01AY&SY"), make([]byte, 16)...), Invalid, false, false},
-		{"bzip1_valid", "a.bz", append([]byte("BZ091AY&SY"), make([]byte, 16)...), BZip, false, false},
+		{"bzip1_valid", "a.bz", []byte{'B', 'Z', '0', '1', 0x7f, 0xff, 0x41, 0x58, 0xdb, 0x51, 0x70, 0x02, 0xa0, 0x04}, BZip, false, false},
+		{"bzip1_ascii_rejected", "notes.txt", []byte("BZ01 is a model number in plain text.\n"), Invalid, false, false},
 
 		// LHA family
 		{"lzh_lh5", "a.lzh", buildValidLHA("-lh5-"), LZH, false, false},
