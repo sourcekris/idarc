@@ -183,6 +183,7 @@ const (
 	WiseInstaller ArchiveType = 178
 	DZip ArchiveType = 179
 	_7z ArchiveType = 180
+	SevenZip = _7z
 	ReDuq ArchiveType = 181
 	aPackage ArchiveType = 182
 	WinImage ArchiveType = 183
@@ -195,6 +196,35 @@ const (
 	MeltingPotArchiver ArchiveType = 190
 	MARUtilityFile ArchiveType = 191
 	MARUtilityFolder ArchiveType = 192
+	Zstd ArchiveType = 193
+	LZ4 ArchiveType = 194
+	MozLZ4 ArchiveType = 195
+	Snappy ArchiveType = 196
+	LRZIP ArchiveType = 197
+	RZIP ArchiveType = 198
+	ZPAQ ArchiveType = 199
+	PAR2 ArchiveType = 200
+	CHM ArchiveType = 201
+	MSI ArchiveType = 202
+	InnoSetup ArchiveType = 203
+	WIM ArchiveType = 204
+	SquashFS ArchiveType = 205
+	CramFS ArchiveType = 206
+	ROMFS ArchiveType = 207
+	JFFS2 ArchiveType = 208
+	ExtFS ArchiveType = 209
+	UFS ArchiveType = 210
+	ISO9660 ArchiveType = 211
+	UDF ArchiveType = 212
+	DMG ArchiveType = 213
+	VHD ArchiveType = 214
+	VHDX ArchiveType = 215
+	VMDK ArchiveType = 216
+	QCOW ArchiveType = 217
+	VDI ArchiveType = 218
+	NRG ArchiveType = 219
+	MDF ArchiveType = 220
+	Shar ArchiveType = 221
 
 	Invalid      ArchiveType = 251
 	FileNotFound ArchiveType = 255
@@ -393,6 +423,35 @@ var PackerNames = map[ArchiveType]string{
 	190: "MeltingPot Archiver",
 	191: "MAR Archive / MAR Utility (file)",
 	192: "MAR Archive / MAR Utility (folder)",
+	193: "Zstandard",
+	194: "LZ4",
+	195: "Mozilla LZ4",
+	196: "Snappy Framed",
+	197: "LRZIP",
+	198: "RZIP",
+	199: "ZPAQ",
+	200: "PAR2 Recovery Volume",
+	201: "Microsoft HTML Help (CHM)",
+	202: "Microsoft Windows Installer (MSI)",
+	203: "Inno Setup Installer",
+	204: "Windows Imaging Format (WIM)",
+	205: "SquashFS",
+	206: "Linux CramFS",
+	207: "Linux ROMFS",
+	208: "Linux JFFS2 Filesystem",
+	209: "Linux ext2/ext3/ext4 Filesystem",
+	210: "Unix UFS Filesystem",
+	211: "ISO 9660 Disc Image",
+	212: "UDF Disc Image",
+	213: "Apple Disk Image (DMG)",
+	214: "Virtual Hard Disk (VHD)",
+	215: "Microsoft VHDX Virtual Disk",
+	216: "VMware Virtual Disk (VMDK)",
+	217: "QEMU QCOW Disk Image",
+	218: "VirtualBox Disk Image (VDI)",
+	219: "Nero CD/DVD Image (NRG)",
+	220: "Alcohol 120% Disc Image (MDF)",
+	221: "Unix Shell Archive (shar)",
 	251: "unknown",
 	255: "File not found",
 }

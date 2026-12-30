@@ -19,6 +19,28 @@ type Detector struct {
 	IDStr  []byte // First 255 bytes after EXE stub
 	Size   int64
 	Offset int64
+	Reader io.ReaderAt // Optional random-access reader for deep-offset/EOF/SFX detection
+}
+
+// NewDetectorFromReader creates a Detector backed by an existing io.ReaderAt,
+// avoiding reopening files on disk and enabling deep-offset/EOF/SFX probes.
+func NewDetectorFromReader(r io.ReaderAt, size int64, path string) *Detector {
+	d := &Detector{
+		Path:   path,
+		Size:   size,
+		Reader: r,
+	}
+	if size > 0 {
+		bufLen := int64(255)
+		if size < bufLen {
+			bufLen = size
+		}
+		buf := make([]byte, bufLen)
+		if n, err := r.ReadAt(buf, 0); n > 0 && (err == nil || err == io.EOF) {
+			d.IDStr = buf[:n]
+		}
+	}
+	return d
 }
 
 func NewDetector(path string) (*Detector, error) {
@@ -119,6 +141,11 @@ func (d *Detector) Detect() DetectionResult {
 	res := d.DetectComplex()
 	if res.Type != Invalid {
 		return res
+	}
+
+	// Deep-offset, EOF, structural, and system-package SFX probes.
+	if t := d.detectSystemFallback(); t != Invalid {
+		return DetectionResult{Type: t}
 	}
 
 	// Default
