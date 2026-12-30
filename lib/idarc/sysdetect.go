@@ -394,7 +394,7 @@ func (d *Detector) detectSystemFallback() ArchiveType {
 	if typ, _, ok := DetectSystem(r, size); ok {
 		return typ
 	}
-	overlays := executableOverlayOffsets(r, size)
+	overlays := ExecutableOverlayOffsets(r, size)
 	for _, ov := range overlays {
 		if ov > 0 && ov < size {
 			sr := io.NewSectionReader(r, ov, size-ov)
@@ -651,7 +651,7 @@ func isSystemSFXStub(head []byte) bool {
 }
 
 func systemExecutableOverlays(r io.ReaderAt, size int64) []int64 {
-	return executableOverlayOffsets(r, size)
+	return ExecutableOverlayOffsets(r, size)
 }
 
 func validateCABAt(r io.ReaderAt, size, off int64) bool {

@@ -329,9 +329,10 @@ func executableInfo(r io.ReaderAt, size int64, path string) (bool, int64) {
 	return false, 0
 }
 
-// executableOverlayOffsets returns exact post-image overlay offsets (strictly
-// between 0 and size) for PE, Win16 NE, and DOS MZ executables.
-func executableOverlayOffsets(r io.ReaderAt, size int64) []int64 {
+// ExecutableOverlayOffsets returns exact post-image overlay offsets (strictly
+// between 0 and size) for PE, Win16 NE, and DOS MZ executables. Returns nil if
+// the stream is not an MZ/NE/PE executable or has no trailing overlay data.
+func ExecutableOverlayOffsets(r io.ReaderAt, size int64) []int64 {
 	if r == nil || size < 64 {
 		return nil
 	}

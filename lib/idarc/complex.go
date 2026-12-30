@@ -91,7 +91,7 @@ func isArjDOSSfx(r io.ReaderAt, size int64) bool {
 // when d.IDStr is empty (non-overlay executables).
 func (d *Detector) detectTier3Executable(r io.ReaderAt, size int64) DetectionResult {
 	// 1. System-package SFX scanning (7z, RAR, CAB, NSIS, Inno Setup, ARJ, PE .rsrc CAB).
-	overlays := executableOverlayOffsets(r, size)
+	overlays := ExecutableOverlayOffsets(r, size)
 	if typ, _, _, ok := DetectSystemSFX(r, size, overlays); ok {
 		return DetectionResult{Type: typ}
 	}

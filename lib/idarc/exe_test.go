@@ -94,11 +94,14 @@ func TestExecutableOverlayCalculation(t *testing.T) {
 		if !isEx || imgEnd != int64(len(peNoOverlay)) {
 			t.Fatalf("PE no overlay: (%v, %d), want (true, %d)", isEx, imgEnd, len(peNoOverlay))
 		}
-		if ovs := executableOverlayOffsets(bytes.NewReader(peNoOverlay), int64(len(peNoOverlay))); len(ovs) != 0 {
+		if ovs := ExecutableOverlayOffsets(bytes.NewReader(peNoOverlay), int64(len(peNoOverlay))); len(ovs) != 0 {
 			t.Fatalf("PE no overlay offsets = %v, want empty", ovs)
 		}
 
 		peWithOverlay := append(append([]byte(nil), peNoOverlay...), []byte("PK\x03\x04hello")...)
+		if ovs := ExecutableOverlayOffsets(bytes.NewReader(peWithOverlay), int64(len(peWithOverlay))); len(ovs) != 1 || ovs[0] != int64(len(peNoOverlay)) {
+			t.Fatalf("PE with overlay offsets = %v, want [%d]", ovs, len(peNoOverlay))
+		}
 		isEx, imgEnd = executableInfo(bytes.NewReader(peWithOverlay), int64(len(peWithOverlay)), "sfx.exe")
 		if !isEx || imgEnd != int64(len(peNoOverlay)) {
 			t.Fatalf("PE with overlay: (%v, %d), want (true, %d)", isEx, imgEnd, len(peNoOverlay))
@@ -118,6 +121,9 @@ func TestExecutableOverlayCalculation(t *testing.T) {
 			}
 
 			neSFX := buildTestWin16NE(reloc, []byte("PK\x03\x04win16zip"))
+			if ovs := ExecutableOverlayOffsets(bytes.NewReader(neSFX), int64(len(neSFX))); len(ovs) != 1 || ovs[0] != int64(len(neNoOverlay)) {
+				t.Fatalf("NE (reloc=%v) overlay offsets = %v, want [%d]", reloc, ovs, len(neNoOverlay))
+			}
 			res := IdentifyReader(bytes.NewReader(neSFX), int64(len(neSFX)), "win16sfx.exe")
 			if res.Type != ZIP {
 				t.Fatalf("NE (reloc=%v) ZIP SFX = %v, want ZIP", reloc, res.Type)
