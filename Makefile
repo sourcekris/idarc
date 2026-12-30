@@ -16,12 +16,18 @@ BINARY_NAME=idarc
 MAIN_PATH=.
 BIN_DIR=bin
 
-.PHONY: all build clean cross-compile linux windows mac release
+.PHONY: all build test vet clean cross-compile linux windows mac release
 
 all: build
 
 build:
 	go build -o $(BIN_DIR)/$(BINARY_NAME)$(EXT) $(MAIN_PATH)
+
+test:
+	go test -count=1 ./...
+
+vet:
+	go vet ./...
 
 clean:
 	$(RM_DIR)

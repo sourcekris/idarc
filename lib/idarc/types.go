@@ -2,6 +2,14 @@ package idarc
 
 type ArchiveType int
 
+// String returns the human-readable packer name for t, or "unknown" if unset.
+func (t ArchiveType) String() string {
+	if name, ok := PackerNames[t]; ok && name != "" {
+		return name
+	}
+	return "unknown"
+}
+
 const (
 	ARC ArchiveType = 1
 	ZIP ArchiveType = 2
@@ -122,6 +130,8 @@ const (
 	MSXiE ArchiveType = 117
 	RAX ArchiveType = 118
 	_777 ArchiveType = 119
+	// Archive777 is the exported alias for _777.
+	Archive777 = _777
 	LZS221 ArchiveType = 120
 	HPA ArchiveType = 121
 	Arhangel ArchiveType = 122
@@ -130,6 +140,8 @@ const (
 	BMF ArchiveType = 125
 	NRV ArchiveType = 126
 	oPAQue ArchiveType = 127
+	// OPaque is the exported alias for oPAQue.
+	OPaque = oPAQue
 	Sq ArchiveType = 128
 	Par ArchiveType = 129
 	HIT ArchiveType = 130
@@ -183,9 +195,12 @@ const (
 	WiseInstaller ArchiveType = 178
 	DZip ArchiveType = 179
 	_7z ArchiveType = 180
+	// SevenZip is the exported alias for _7z.
 	SevenZip = _7z
 	ReDuq ArchiveType = 181
 	aPackage ArchiveType = 182
+	// APackage is the exported alias for aPackage.
+	APackage = aPackage
 	WinImage ArchiveType = 183
 	GCA ArchiveType = 184
 	PPMN ArchiveType = 185

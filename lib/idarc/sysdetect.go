@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"hash/crc32"
 	"io"
-	"os"
 )
 
 const (
@@ -41,7 +40,6 @@ var systemMagicRules = []systemMagicRule{
 	{typ: ZPAQ, offset: 0, pattern: []byte("zPQ\x02")},
 	{typ: PAR2, offset: 0, pattern: []byte("PAR2\x00PKT")},
 	{typ: VHDX, offset: 0, pattern: []byte("vhdxfile")},
-	{typ: ARJ, offset: 0, pattern: []byte{0x60, 0xea}},
 }
 
 // DetectSystem inspects r for common system-package archives, installers,
@@ -76,7 +74,12 @@ func DetectSystem(r io.ReaderAt, size int64) (ArchiveType, string, bool) {
 		return Invalid, "", false
 	}
 
-	// 2. Offset-0 structural formats (WIM, SquashFS, CramFS, ROMFS, VMDK, QCOW, VDI, DMG@0, JFFS2, InnoSetup, MSI, shar).
+	// 2. Offset-0 structural formats (ARJ, WIM, SquashFS, CramFS, ROMFS, VMDK, QCOW, VDI, DMG@0, JFFS2, InnoSetup, MSI, shar).
+	if len(hb) >= 4 && hb[0] == 0x60 && hb[1] == 0xea {
+		if _, ok := validateARJAt(r, size, 0); ok {
+			return ARJ, "system-magic", true
+		}
+	}
 	if len(hb) >= 8 && (bytes.Equal(hb[:8], []byte("MSWIM\x00\x00\x00")) || bytes.Equal(hb[:8], []byte("WLPWM\x00\x00\x00"))) {
 		return WIM, "system-magic", true
 	}
@@ -307,23 +310,8 @@ func DetectSystemSFX(r io.ReaderAt, size int64, overlayOffsets []int64) (Archive
 		{
 			typ: ARJ, pattern: []byte{0x60, 0xea},
 			validate: func(off int64) bool {
-				if off+38 > size {
-					return false
-				}
-				var lead [4]byte
-				if _, err := r.ReadAt(lead[:], off); err != nil {
-					return false
-				}
-				hdrSize := int(binary.LittleEndian.Uint16(lead[2:4]))
-				if hdrSize < 30 || hdrSize > 2600 || off+4+int64(hdrSize)+4 > size {
-					return false
-				}
-				buf := make([]byte, hdrSize+4)
-				if _, err := r.ReadAt(buf, off+4); err != nil {
-					return false
-				}
-				wantCRC := binary.LittleEndian.Uint32(buf[hdrSize : hdrSize+4])
-				return crc32.ChecksumIEEE(buf[:hdrSize]) == wantCRC
+				_, ok := validateARJAt(r, size, off)
+				return ok
 			},
 		},
 	}
@@ -334,9 +322,11 @@ func DetectSystemSFX(r io.ReaderAt, size int64, overlayOffsets []int64) (Archive
 			continue
 		}
 		buf := make([]byte, winLen)
-		if _, err := r.ReadAt(buf, w.start); err != nil && err != io.EOF {
+		n, err := r.ReadAt(buf, w.start)
+		if err != nil && err != io.EOF && n == 0 {
 			continue
 		}
+		buf = buf[:n]
 		for _, rule := range rules {
 			searchPos := 0
 			for searchPos < len(buf) {
@@ -362,35 +352,49 @@ func DetectSystemSFX(r io.ReaderAt, size int64, overlayOffsets []int64) (Archive
 	return Invalid, "", 0, false
 }
 
-func (d *Detector) detectSystemFallback() ArchiveType {
-	r := d.Reader
-	size := d.Size
-	var f *os.File
-	if r == nil && d.Path != "" {
-		var err error
-		f, err = os.Open(d.Path)
-		if err == nil {
-			defer f.Close()
-			r = f
-			if size <= 0 {
-				if fi, statErr := f.Stat(); statErr == nil {
-					size = fi.Size()
-				}
-			}
-		}
+func validateARJAt(r io.ReaderAt, size, off int64) (byte, bool) {
+	if r == nil || off < 0 || off+38 > size {
+		return 0, false
 	}
-	if r == nil {
-		if len(d.IDStr) == 0 {
-			return Invalid
-		}
-		r = bytes.NewReader(d.IDStr)
-		size = int64(len(d.IDStr))
+	var lead [4]byte
+	if n, err := readAtExact(r, lead[:], off); err != nil || n < 4 {
+		return 0, false
+	}
+	if lead[0] != 0x60 || lead[1] != 0xea {
+		return 0, false
+	}
+	hdrSize := int(binary.LittleEndian.Uint16(lead[2:4]))
+	if hdrSize < 30 || hdrSize > 2600 || off+4+int64(hdrSize)+4 > size {
+		return 0, false
+	}
+	buf := make([]byte, hdrSize+4)
+	if n, err := readAtExact(r, buf, off+4); err != nil || n < hdrSize+4 {
+		return 0, false
+	}
+	firstHdrSize := int(buf[0])
+	if firstHdrSize < 30 || firstHdrSize > hdrSize {
+		return 0, false
+	}
+	wantCRC := binary.LittleEndian.Uint32(buf[hdrSize : hdrSize+4])
+	if crc32.ChecksumIEEE(buf[:hdrSize]) != wantCRC {
+		return 0, false
+	}
+	return buf[4], true
+}
+
+func (d *Detector) detectSystemFallback() ArchiveType {
+	r, size, closer := d.openFullReader()
+	if closer != nil {
+		defer closer.Close()
+	}
+	if r == nil || size <= 0 {
+		return Invalid
 	}
 
 	if typ, _, ok := DetectSystem(r, size); ok {
 		return typ
 	}
-	overlays := systemExecutableOverlays(r, size)
+	overlays := executableOverlayOffsets(r, size)
 	for _, ov := range overlays {
 		if ov > 0 && ov < size {
 			sr := io.NewSectionReader(r, ov, size-ov)
@@ -647,54 +651,7 @@ func isSystemSFXStub(head []byte) bool {
 }
 
 func systemExecutableOverlays(r io.ReaderAt, size int64) []int64 {
-	if size < 64 {
-		return nil
-	}
-	var mz [64]byte
-	if _, err := r.ReadAt(mz[:], 0); err != nil {
-		return nil
-	}
-	if !((mz[0] == 'M' && mz[1] == 'Z') || (mz[0] == 'Z' && mz[1] == 'M')) {
-		return nil
-	}
-	peOff := int64(binary.LittleEndian.Uint32(mz[60:64]))
-	if peOff >= 64 && peOff+24 <= size {
-		var peHdr [24]byte
-		if _, err := r.ReadAt(peHdr[:], peOff); err == nil && string(peHdr[:4]) == "PE\x00\x00" {
-			numSec := int(binary.LittleEndian.Uint16(peHdr[6:8]))
-			optSize := int64(binary.LittleEndian.Uint16(peHdr[20:22]))
-			secOff := peOff + 24 + optSize
-			if numSec > 0 && numSec <= 96 && secOff+int64(numSec)*40 <= size {
-				var maxEnd int64
-				var sec [40]byte
-				for i := 0; i < numSec; i++ {
-					if _, err := r.ReadAt(sec[:], secOff+int64(i)*40); err != nil {
-						break
-					}
-					end := int64(binary.LittleEndian.Uint32(sec[20:24])) + int64(binary.LittleEndian.Uint32(sec[16:20]))
-					if end > maxEnd {
-						maxEnd = end
-					}
-				}
-				if maxEnd > 0 && maxEnd < size {
-					return []int64{maxEnd}
-				}
-				return nil
-			}
-		}
-	}
-	lastPage := int64(binary.LittleEndian.Uint16(mz[2:4]))
-	pages := int64(binary.LittleEndian.Uint16(mz[4:6]))
-	if pages > 0 {
-		mzSize := pages * 512
-		if lastPage != 0 {
-			mzSize = (pages-1)*512 + lastPage
-		}
-		if mzSize > 0 && mzSize < size {
-			return []int64{mzSize}
-		}
-	}
-	return nil
+	return executableOverlayOffsets(r, size)
 }
 
 func validateCABAt(r io.ReaderAt, size, off int64) bool {
@@ -763,9 +720,11 @@ func scanPEResourceCAB(r io.ReaderAt, size int64) (ArchiveType, string, int64, b
 			scanLen = size - rawPtr
 		}
 		buf := make([]byte, scanLen)
-		if _, err := r.ReadAt(buf, rawPtr); err != nil && err != io.EOF {
+		n, err := r.ReadAt(buf, rawPtr)
+		if err != nil && err != io.EOF && n == 0 {
 			continue
 		}
+		buf = buf[:n]
 		pos := 0
 		for pos < len(buf) {
 			idx := bytes.Index(buf[pos:], cabPat)
